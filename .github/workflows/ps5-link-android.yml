@@ -79,7 +79,7 @@ jobs:
             APK="$(find ./apk-artifact -name app-debug.apk -print -quit)"
             test -n "$APK"
             adb install "$APK"
-            adb shell am start -n com.nextgen.stream.debug/com.nextgen.stream.MainActivity
+            adb shell am start -n com.nextgen.stream/com.nextgen.stream.MainActivity
             sleep 5
             adb logcat -d -t 500 > emulator-log.txt
             if grep -q "FATAL EXCEPTION" emulator-log.txt; then
