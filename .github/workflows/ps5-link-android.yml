@@ -1,0 +1,64 @@
+name: PS5 Link Android build
+
+on:
+  push:
+    branches:
+      - main
+      - ps5-android-nextgen-build
+    paths:
+      - "PS5-Android-NextGen/**"
+      - ".github/workflows/ps5-link-android.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-35 build-tools;35.0.0 ndk;27.2.12479018 cmake;3.22.1"
+
+      - name: Extract clean-room source
+        run: |
+          mkdir -p "$RUNNER_TEMP/ps5link"
+          unzip -q PS5-Android-NextGen/source.zip -d "$RUNNER_TEMP/ps5link"
+
+      - name: Run Android unit tests and build APK
+        working-directory: ${{ runner.temp }}/ps5link/android
+        run: gradle --no-daemon --stacktrace testDebugUnitTest assembleDebug
+
+      - name: Verify APK
+        run: |
+          APK="$RUNNER_TEMP/ps5link/android/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee "$RUNNER_TEMP/apk-badging.txt"
+          sha256sum "$APK" | tee "$RUNNER_TEMP/apk.sha256"
+
+      - name: Upload installable debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ps5-link-debug-apk
+          path: |
+            ${{ runner.temp }}/ps5link/android/app/build/outputs/apk/debug/app-debug.apk
+            ${{ runner.temp }}/apk-badging.txt
+            ${{ runner.temp }}/apk.sha256
+          if-no-files-found: error
+          retention-days: 30
