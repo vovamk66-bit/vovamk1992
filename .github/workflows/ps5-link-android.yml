@@ -45,6 +45,8 @@ jobs:
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee "$RUNNER_TEMP/apk-badging.txt"
           sha256sum "$APK" | tee "$RUNNER_TEMP/apk.sha256"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -v 4 "$APK"
       - name: Upload installable debug APK
         uses: actions/upload-artifact@v4
         with:
@@ -55,3 +57,33 @@ jobs:
             ${{ runner.temp }}/apk.sha256
           if-no-files-found: error
           retention-days: 30
+
+  android-device-smoke:
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Download APK artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: ps5-link-debug-apk
+          path: ./apk-artifact
+
+      - name: Install and launch on Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_2
+          script: |
+            APK="$(find ./apk-artifact -name app-debug.apk -print -quit)"
+            test -n "$APK"
+            adb install "$APK"
+            adb shell am start -n com.nextgen.stream.debug/com.nextgen.stream.MainActivity
+            sleep 5
+            adb logcat -d -t 500 > emulator-log.txt
+            if grep -q "FATAL EXCEPTION" emulator-log.txt; then
+              cat emulator-log.txt
+              exit 1
+            fi
+            adb shell dumpsys activity activities | grep -q "com.nextgen.stream.MainActivity"
