@@ -60,7 +60,7 @@ jobs:
 
   android-device-smoke:
     needs: android
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
       - name: Download APK artifact
@@ -75,6 +75,8 @@ jobs:
           api-level: 35
           arch: x86_64
           profile: pixel_2
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          disable-animations: true
           script: |
             APK="$(find ./apk-artifact -name app-debug.apk -print -quit)"
             test -n "$APK"
